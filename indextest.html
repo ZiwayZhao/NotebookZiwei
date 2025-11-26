@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Science Platform (NotebookLM Clone)</title>
+    
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        red: {
+                            dark: '#7F0037',
+                            primary: '#A5192E',
+                            soft: '#B8404A',
+                            light: '#FFF2F2',
+                        },
+                        bg: {
+                            main: '#FAFAFA',
+                            card: '#FFFFFF',
+                            secondary: '#F9F9F9',
+                        },
+                        text: {
+                            main: '#333333',
+                            secondary: '#666666',
+                            muted: '#999999',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 自定义滚动条 - 复刻 Google 风格 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #E0E0E0; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #BDBDBD; 
+        }
+        /* 隐藏横向滚动条但保留功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        body { margin: 0; overflow: hidden; }
+    </style>
+</head>
+<body class="bg-bg-main text-text-main h-screen flex flex-col">
+
+    <div id="root" class="h-full flex flex-col"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Icon Wrapper Component (适配 Lucide CDN) ---
+        const Icon = ({ name, size = 20, className = "" }) => {
+            useEffect(() => {
+                lucide.createIcons();
+            }, [name]); // Re-run when name changes
+
+            return <i data-lucide={name} width={size} height={size} className={className}></i>;
+        };
+
+        // --- Mock Data ---
+        const SOURCES = [
+            { id: 1, title: "02-lecture.pdf", checked: true },
+            { id: 2, title: "Exercise Sheet 01_251116...", checked: true },
+            { id: 3, title: "Exercise Sheet 02_251030...", checked: true },
+            { id: 4, title: "Lec03 - NFAs, properties...", checked: true },
+            { id: 5, title: "Lec04 - regular expressions...", checked: true },
+            { id: 6, title: "Test 1 solution.pdf", checked: true },
+        ];
+
+        const STUDIO_TOOLS = [
+            { icon: "headphones", label: "Audio Overview", bg: "bg-red-light" },
+            { icon: "layers", label: "Mind Map", bg: "bg-red-light" },
+            { icon: "file-output", label: "Flashcards", bg: "bg-red-light" },
+            { icon: "help-circle", label: "Quiz", bg: "bg-blue-50" },
+            { icon: "presentation", label: "Slide deck", bg: "bg-yellow-50" },
+        ];
+
+        // --- Components ---
+
+        const Header = () => (
+            <header className="h-16 bg-bg-card border-b border-gray-200 flex items-center justify-between px-4 shrink-0 z-20">
+                <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-red-dark flex items-center justify-center text-white font-bold text-sm shadow-sm">
+                        AI
+                    </div>
+                    <h1 className="text-lg md:text-xl font-medium text-red-dark tracking-tight truncate">
+                        Regular Expressions and Pumping Lemma
+                    </h1>
+                </div>
+                <div className="flex items-center gap-4">
+                     <span className="text-text-muted text-sm hidden md:block">Analytics</span>
+                     <span className="text-text-muted text-sm hidden md:block">Share</span>
+                     <div className="w-8 h-8 rounded-full bg-red-primary text-white flex items-center justify-center text-sm shadow-sm ring-2 ring-red-light cursor-pointer">
+                        子维
+                    </div>
+                </div>
+            </header>
+        );
+
+        const SourceItem = ({ source }) => (
+            <div className="flex items-center justify-between p-2.5 rounded-lg hover:bg-bg-secondary group cursor-pointer transition-all border border-transparent hover:border-gray-100">
+                <div className="flex items-center gap-3 overflow-hidden">
+                    <div className="w-8 h-8 bg-red-light rounded flex items-center justify-center flex-shrink-0 text-red-primary">
+                        <Icon name="file-text" size={16} />
+                    </div>
+                    <span className="text-sm text-text-main truncate font-medium">{source.title}</span>
+                </div>
+                <input type="checkbox" defaultChecked={source.checked} className="accent-red-primary w-4 h-4 rounded border-gray-300 cursor-pointer" />
+            </div>
+        );
+
+        const StudioCard = ({ tool }) => (
+            <div className={`${tool.bg} p-3 rounded-2xl flex items-center justify-between cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border border-transparent hover:border-red-soft/20 group`}>
+                <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 bg-white/70 rounded-full flex items-center justify-center text-red-dark shadow-sm">
+                        <Icon name={tool.icon} size={16} />
+                    </div>
+                    <span className="text-sm font-semibold text-text-main group-hover:text-red-dark transition-colors">{tool.label}</span>
+                </div>
+                <div className="w-6 h-6 rounded-full bg-white/50 flex items-center justify-center text-red-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Icon name="pencil" size={12} />
+                </div>
+            </div>
+        );
+
+        const App = () => {
+            const [input, setInput] = useState("");
+
+            useEffect(() => {
+                lucide.createIcons();
+            }, []);
+
+            return (
+                <div className="flex flex-col h-screen bg-bg-main font-sans text-text-main overflow-hidden">
+                    <Header />
+
+                    <div className="flex flex-1 overflow-hidden p-3 gap-3">
+                        
+                        {/* LEFT: Sources */}
+                        <aside className="w-72 bg-bg-card rounded-2xl shadow-sm border border-gray-100 flex flex-col hidden lg:flex">
+                            <div className="p-4 border-b border-gray-50 flex justify-between items-center bg-white rounded-t-2xl">
+                                <h3 className="font-semibold text-text-secondary text-sm uppercase tracking-wide">Sources</h3>
+                                <button className="text-text-muted hover:text-red-primary transition-colors border border-gray-200 rounded p-1"><Icon name="plus" size={16}/></button>
+                            </div>
+                            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+                                {SOURCES.map(src => <SourceItem key={src.id} source={src} />)}
+                            </div>
+                            <div className="p-3 border-t border-gray-50 bg-white rounded-b-2xl">
+                                <button className="w-full py-2.5 text-sm text-red-primary font-semibold bg-red-light rounded-xl hover:bg-red-100 transition-colors flex items-center justify-center gap-2">
+                                    <Icon name="plus-circle" size={16}/> Add Source
+                                </button>
+                            </div>
+                        </aside>
+
+                        {/* CENTER: Chat */}
+                        <main className="flex-1 bg-bg-card rounded-2xl shadow-sm border border-gray-100 flex flex-col relative overflow-hidden">
+                            {/* Toolbar */}
+                            <div className="absolute top-4 right-4 z-10 flex gap-2">
+                                <button className="p-2 bg-white border border-gray-100 shadow-sm rounded-full text-text-muted hover:text-red-primary hover:border-red-light transition-all">
+                                    <Icon name="refresh-ccw" size={16}/>
+                                </button>
+                                <button className="p-2 bg-white border border-gray-100 shadow-sm rounded-full text-text-muted hover:text-red-primary hover:border-red-light transition-all">
+                                    <Icon name="sliders-horizontal" size={16}/>
+                                </button>
+                            </div>
+
+                            {/* Chat Content */}
+                            <div className="flex-1 overflow-y-auto p-8 md:p-12 custom-scrollbar">
+                                <div className="max-w-3xl mx-auto space-y-8">
+                                    <div className="flex items-start gap-5 animate-fade-in">
+                                        <div className="w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center flex-shrink-0 border border-yellow-200 shadow-sm text-xl">
+                                            🤔
+                                        </div>
+                                        <div className="space-y-4">
+                                            <h2 className="text-3xl font-medium text-text-main tracking-tight">
+                                                Regular Expressions and Pumping Lemma for Non-Regularity
+                                            </h2>
+                                            <div className="inline-flex items-center px-2 py-1 bg-gray-100 rounded text-xs text-text-muted font-mono">
+                                                13 sources
+                                            </div>
+                                            <p className="text-text-main leading-7 text-justify text-[15px]">
+                                                这些来源主要围绕 <strong class="text-red-dark">计算机科学中的理论计算</strong> 课程内容展开，特别是关注 <strong>形式语言、自动机理论和可计算性</strong>。它们包含课程讲座摘要，介绍了 <strong>计算理论</strong> 的核心主题，如可计算性和复杂性。此外，材料还提供了多个习题集和测试题及其解决方案。
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Input Area */}
+                            <div className="p-6 pt-0 bg-gradient-to-t from-white via-white to-transparent">
+                                <div className="max-w-3xl mx-auto w-full">
+                                    {/* Chips */}
+                                    <div className="flex gap-3 mb-4 overflow-x-auto pb-1 no-scrollbar">
+                                        {["有限自动机是多少元组？", "正则语言对什么运算封闭？", "上下文无关语言特征？"].map((q, i) => (
+                                            <button key={i} className="whitespace-nowrap px-4 py-2 bg-bg-main border border-gray-200 rounded-full text-sm text-text-secondary hover:border-red-primary hover:text-red-primary hover:bg-red-light/30 transition-all cursor-pointer">
+                                                {q}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {/* Search Box */}
+                                    <div className="relative group">
+                                        <div className="absolute inset-0 bg-red-primary rounded-3xl opacity-0 group-hover:opacity-5 transition-opacity duration-500"></div>
+                                        <div className="relative bg-bg-main border border-gray-200 rounded-3xl flex items-center p-2 shadow-sm focus-within:ring-2 focus-within:ring-red-light focus-within:border-red-primary transition-all">
+                                            <button className="p-3 text-text-muted hover:text-red-primary transition-colors"><Icon name="paperclip" size={20}/></button>
+                                            <input 
+                                                type="text" 
+                                                value={input}
+                                                onChange={(e) => setInput(e.target.value)}
+                                                placeholder="Start typing..." 
+                                                className="flex-1 bg-transparent border-none outline-none text-text-main placeholder-text-muted px-2 h-10"
+                                            />
+                                            <div className="flex items-center gap-1">
+                                                <button className="p-3 text-text-muted hover:text-red-primary"><Icon name="mic" size={20}/></button>
+                                                <button className="p-2 bg-bg-secondary rounded-full text-text-muted hover:bg-red-primary hover:text-white transition-all shadow-sm">
+                                                    <Icon name="arrow-up" size={20}/>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div className="text-center mt-3">
+                                            <span className="text-[10px] uppercase tracking-widest text-text-muted/60">
+                                                AI Platform can be inaccurate
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </main>
+
+                        {/* RIGHT: Studio */}
+                        <aside className="w-80 bg-bg-card rounded-2xl shadow-sm border border-gray-100 flex flex-col hidden xl:flex">
+                             <div className="p-4 border-b border-gray-50 flex justify-between items-center bg-white rounded-t-2xl">
+                                <h3 className="font-semibold text-text-secondary text-sm uppercase tracking-wide">Studio</h3>
+                                <Icon name="layout-grid" size={18} className="text-text-muted"/>
+                            </div>
+                            <div className="p-4 space-y-3 overflow-y-auto">
+                                {STUDIO_TOOLS.map((tool, idx) => (
+                                    <StudioCard key={idx} tool={tool} />
+                                ))}
+                                
+                                <div className="mt-8">
+                                    <div className="flex justify-between items-end mb-3">
+                                         <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider">Saved Notes</h4>
+                                         <Icon name="more-horizontal" size={16} className="text-text-muted cursor-pointer"/>
+                                    </div>
+                                    <div className="p-4 bg-bg-main rounded-xl border-2 border-dashed border-gray-200 text-center text-text-muted text-sm cursor-pointer hover:border-red-primary hover:text-red-primary hover:bg-red-light/20 transition-all group">
+                                        <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2 group-hover:bg-white text-text-muted group-hover:text-red-primary transition-colors">
+                                            <Icon name="plus" size={16}/>
+                                        </div>
+                                        Add note
+                                    </div>
+                                </div>
+                                
+                                <div className="mt-2 p-4 bg-white border border-gray-100 rounded-xl shadow-sm hover:shadow-md transition-shadow cursor-pointer">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <div className="p-1 bg-red-100 rounded text-red-primary"><Icon name="file-text" size={14}/></div>
+                                        <span className="text-sm font-medium text-text-main">计算理论...</span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs text-text-muted">
+                                        <span>13 sources</span>
+                                        <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
+                                        <span>4h ago</span>
+                                    </div>
+                                </div>
+                            </div>
+                             <div className="p-4 mt-auto">
+                                <button className="w-full py-2 bg-black text-white rounded-full text-sm font-medium flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors">
+                                    <Icon name="plus-square" size={16}/> Add note
+                                </button>
+                            </div>
+                        </aside>
+
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
